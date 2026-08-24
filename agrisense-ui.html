@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriSense — ระบบติดตามแปลงเกษตรอัจฉริยะ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B1310;
+  --panel:#12201A;
+  --panel-2:#1A2A20;
+  --panel-3:#20342A;
+  --border:#25392C;
+  --border-soft:#1C2C22;
+  --text:#E9E5D6;
+  --text-dim:#8FA290;
+  --text-faint:#5E7166;
+  --leaf:#72B37E;
+  --leaf-bright:#9BD9A2;
+  --amber:#D9A94A;
+  --clay:#C25A38;
+  --sky:#4F92AB;
+  --ramp: linear-gradient(90deg,#C25A38 0%,#D9A94A 50%,#72B37E 100%);
+  --radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Noto Sans Thai',sans-serif;
+  min-height:100vh;
+}
+.mono{font-family:'IBM Plex Mono',monospace;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+.app{display:flex;min-height:100vh;}
+
+/* ---------- Sidebar ---------- */
+.sidebar{
+  width:236px;flex-shrink:0;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  padding:20px 14px;
+  position:sticky;top:0;height:100vh;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 22px;border-bottom:1px solid var(--border-soft);margin-bottom:16px;}
+.brand-mark{width:34px;height:34px;border-radius:8px;background:var(--panel-3);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.brand-mark svg{width:20px;height:20px;}
+.brand-name{font-weight:700;font-size:15px;letter-spacing:.02em;}
+.brand-sub{font-size:11px;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;letter-spacing:.04em;}
+
+.nav{display:flex;flex-direction:column;gap:2px;flex:1;}
+.nav-item{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 12px;border-radius:8px;
+  color:var(--text-dim);cursor:pointer;
+  font-size:14px;font-weight:500;
+  border-left:2px solid transparent;
+  transition:background .15s, color .15s;
+}
+.nav-item svg{width:18px;height:18px;flex-shrink:0;}
+.nav-item:hover{background:var(--panel-2);color:var(--text);}
+.nav-item.active{background:var(--panel-3);color:var(--leaf-bright);border-left:2px solid var(--leaf);}
+.nav-num{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-faint);margin-left:auto;}
+.nav-item.active .nav-num{color:var(--leaf);}
+
+.sidebar-foot{border-top:1px solid var(--border-soft);padding-top:14px;margin-top:10px;}
+.ramp-mini{height:6px;border-radius:3px;background:var(--ramp);margin-bottom:6px;}
+.ramp-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;}
+
+/* ---------- Main ---------- */
+main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 28px;border-bottom:1px solid var(--border);
+  background:rgba(18,32,26,0.5);
+}
+.topbar h1{font-size:18px;font-weight:600;}
+.topbar-sub{font-size:12px;color:var(--text-dim);margin-top:2px;}
+.status-cluster{display:flex;align-items:center;gap:18px;}
+.status-pill{
+  display:flex;align-items:center;gap:7px;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-dim);
+  background:var(--panel-2);border:1px solid var(--border);
+  padding:6px 12px;border-radius:20px;
+}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 3px rgba(114,179,126,0.15);}
+.dot.blink{animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+.content{padding:26px 28px 60px;max-width:1280px;width:100%;}
+.view{display:none;}
+.view.active{display:block;animation:fade .25s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+.section-head{margin-bottom:20px;}
+.section-head h2{font-size:20px;font-weight:600;margin-bottom:4px;}
+.section-head p{font-size:13px;color:var(--text-dim);}
+
+.eyebrow{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;
+  color:var(--leaf);text-transform:uppercase;margin-bottom:6px;
+}
+
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:20px;
+}
+
+/* ---- Dashboard ---- */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;}
+.kpi-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;position:relative;overflow:hidden;
+}
+.kpi-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;}
+.kpi-icon{width:34px;height:34px;border-radius:8px;background:var(--panel-3);display:flex;align-items:center;justify-content:center;}
+.kpi-icon svg{width:18px;height:18px;}
+.kpi-value{font-family:'IBM Plex Mono',monospace;font-size:32px;font-weight:600;line-height:1;}
+.kpi-label{font-size:13px;color:var(--text-dim);margin-top:8px;}
+.kpi-delta{font-size:12px;margin-top:10px;font-family:'IBM Plex Mono',monospace;}
+.kpi-delta.up{color:var(--leaf-bright);}
+.kpi-delta.warn{color:var(--amber);}
+.kpi-delta.down{color:var(--clay);}
+.kpi-ramp{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ramp);}
+
+.grid-2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;}
+.panel h3{font-size:14px;font-weight:600;margin-bottom:2px;}
+.panel .panel-sub{font-size:12px;color:var(--text-dim);margin-bottom:16px;}
+
+.plot-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border-soft);font-size:13px;}
+.plot-row:last-child{border-bottom:none;}
+.plot-name{font-weight:500;}
+.plot-crop{color:var(--text-dim);font-size:12px;}
+.health-tag{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;padding:3px 9px;border-radius:20px;
+  display:flex;align-items:center;gap:6px;
+}
+.health-dot{width:7px;height:7px;border-radius:50%;}
+
+.alert-mini{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border-soft);}
+.alert-mini:last-child{border-bottom:none;}
+.alert-mini-icon{width:26px;height:26px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.alert-mini-icon svg{width:14px;height:14px;}
+.alert-mini-title{font-size:13px;font-weight:500;}
+.alert-mini-meta{font-size:11px;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;margin-top:2px;}
+
+/* ---- GIS Map ---- */
+.map-wrap{display:grid;grid-template-columns:1fr 260px;gap:16px;}
+.map-canvas{
+  position:relative;height:460px;border-radius:var(--radius);
+  border:1px solid var(--border);overflow:hidden;
+  background-image:
+    linear-gradient(rgba(114,179,126,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(114,179,126,0.05) 1px, transparent 1px),
+    linear-gradient(160deg,#0E1A13,#152219 60%, #0C1611);
+  background-size:36px 36px, 36px 36px, cover;
+}
+.plot-marker{
+  position:absolute;width:16px;height:16px;border-radius:50%;
+  transform:translate(-50%,-50%);cursor:pointer;
+  border:2px solid rgba(0,0,0,0.35);
+  box-shadow:0 0 0 5px rgba(255,255,255,0.03);
+}
+.plot-marker::after{
+  content:'';position:absolute;inset:-8px;border-radius:50%;
+  border:1px solid currentColor;opacity:.35;
+}
+.marker-tooltip{
+  position:absolute;bottom:22px;left:50%;transform:translateX(-50%);
+  background:var(--panel-3);border:1px solid var(--border);border-radius:6px;
+  padding:6px 10px;font-size:11px;white-space:nowrap;opacity:0;pointer-events:none;
+  transition:opacity .12s;font-family:'IBM Plex Mono',monospace;
+}
+.plot-marker:hover .marker-tooltip{opacity:1;}
+.map-legend{
+  position:absolute;left:16px;bottom:16px;background:rgba(18,32,26,0.85);
+  border:1px solid var(--border);border-radius:8px;padding:12px 14px;width:190px;
+}
+.map-legend-title{font-size:11px;color:var(--text-dim);margin-bottom:8px;font-family:'IBM Plex Mono',monospace;}
+.map-legend .ramp-mini{height:8px;}
+.side-list .plot-row{cursor:pointer;}
+
+/* ---- Remote sensing ---- */
+.rs-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:16px;}
+.gauge-card{text-align:center;}
+.gauge-value{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:600;margin-top:-58px;}
+.gauge-sub{font-size:11px;color:var(--text-dim);margin-top:2px;}
+.sat-panel{
+  position:relative;height:230px;border-radius:var(--radius);overflow:hidden;
+  border:1px solid var(--border);
+  background:
+    repeating-linear-gradient(100deg, #1B2E20 0 30px, #16261B 30px 62px, #223A28 62px 90px),
+    linear-gradient(180deg,#122018,#0D1712);
+}
+.scan-line{
+  position:absolute;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--leaf-bright),transparent);
+  animation:scan 3.4s linear infinite;opacity:.7;
+}
+@keyframes scan{0%{top:0}100%{top:100%}}
+.sat-tag{position:absolute;top:12px;left:14px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--leaf-bright);background:rgba(0,0,0,0.35);padding:4px 9px;border-radius:5px;}
+.sat-tag.br{left:auto;right:14px;color:var(--text-dim);}
+
+/* ---- IoT ---- */
+.iot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;}
+.iot-card .iot-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.iot-card .iot-value{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;}
+.iot-card .iot-unit{font-size:14px;color:var(--text-dim);}
+.spark-wrap{height:54px;position:relative;margin-top:10px;}
+.node-table{width:100%;border-collapse:collapse;font-size:13px;}
+.node-table th{
+  text-align:left;color:var(--text-faint);font-weight:500;font-size:11px;
+  text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;
+  border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;
+}
+.node-table td{padding:11px 10px;border-bottom:1px solid var(--border-soft);}
+.node-table tr:last-child td{border-bottom:none;}
+.battery-bar{width:60px;height:6px;border-radius:3px;background:var(--panel-3);overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px;}
+.battery-fill{height:100%;border-radius:3px;}
+
+/* ---- Alerts ---- */
+.alert-filters{display:flex;gap:8px;margin-bottom:18px;}
+.filter-chip{
+  font-size:12px;font-family:'IBM Plex Mono',monospace;padding:7px 14px;border-radius:20px;
+  border:1px solid var(--border);color:var(--text-dim);cursor:pointer;background:transparent;
+}
+.filter-chip.active{background:var(--panel-3);color:var(--text);border-color:var(--leaf);}
+.alert-card{
+  display:flex;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--radius);
+  margin-bottom:10px;background:var(--panel);align-items:flex-start;
+}
+.alert-icon{width:38px;height:38px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.alert-icon svg{width:19px;height:19px;}
+.alert-body{flex:1;}
+.alert-title-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+.alert-title{font-size:14px;font-weight:600;}
+.sev-badge{font-size:10px;font-family:'IBM Plex Mono',monospace;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.03em;}
+.alert-desc{font-size:13px;color:var(--text-dim);margin-bottom:8px;}
+.alert-meta{display:flex;gap:14px;font-size:11px;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;}
+
+/* ---- Cloud ---- */
+.cloud-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.storage-bar{height:10px;border-radius:5px;background:var(--panel-3);overflow:hidden;margin:14px 0 8px;}
+.storage-fill{height:100%;background:linear-gradient(90deg,var(--leaf),var(--sky));}
+.storage-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);margin-top:14px;}
+.leg-dot{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:-1px;}
+.report-table{width:100%;border-collapse:collapse;font-size:13px;}
+.report-table th{
+  text-align:left;color:var(--text-faint);font-weight:500;font-size:11px;text-transform:uppercase;
+  letter-spacing:.04em;padding:9px 10px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;
+}
+.report-table td{padding:12px 10px;border-bottom:1px solid var(--border-soft);}
+.dl-btn{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--leaf-bright);
+  background:none;border:1px solid var(--border);padding:5px 11px;border-radius:6px;cursor:pointer;
+}
+.dl-btn:hover{border-color:var(--leaf);}
+
+@media (max-width:960px){
+  .kpi-grid,.rs-grid,.iot-grid,.cloud-grid{grid-template-columns:1fr;}
+  .grid-2,.map-wrap{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#72B37E" stroke-width="1.6"><path d="M12 22V10M12 10C12 6 9 3 4 3c0 5 3 8 8 8z"/><path d="M12 10c0-3.5 2.5-6 8-6 0 4.5-2.5 7-8 7"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">AgriSense</div>
+        <div class="brand-sub">FIELD OPS · v2.4</div>
+      </div>
+    </div>
+    <nav class="nav" id="navList">
+      <div class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>แดชบอร์ด</span><span class="nav-num">01</span>
+      </div>
+      <div class="nav-item" data-view="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4l6 2 6-2v15l-6 2-6-2-6 2V6z"/><path d="M9 4v15M15 6v15"/></svg>
+        <span>แผนที่ GIS</span><span class="nav-num">02</span>
+      </div>
+      <div class="nav-item" data-view="sensing">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        <span>Remote Sensing</span><span class="nav-num">03</span>
+      </div>
+      <div class="nav-item" data-view="iot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="9" width="16" height="10" rx="2"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>
+        <span>IoT Monitoring</span><span class="nav-num">04</span>
+      </div>
+      <div class="nav-item" data-view="alerts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+        <span>ระบบแจ้งเตือน</span><span class="nav-num">05</span>
+      </div>
+      <div class="nav-item" data-view="cloud">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18a4 4 0 0 1-.5-7.97A5 5 0 0 1 16 8a4.5 4.5 0 0 1 1 8.9"/><path d="M12 12v6M9 15l3-3 3 3"/></svg>
+        <span>Cloud Data Center</span><span class="nav-num">06</span>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="ramp-mini"></div>
+      <div class="ramp-labels"><span>เสี่ยง</span><span>ปานกลาง</span><span>สมบูรณ์</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <h1 id="viewTitle">แดชบอร์ดภาพรวม</h1>
+        <div class="topbar-sub" id="viewSub">สรุปสถานะแปลงเกษตรทั้งหมดแบบเรียลไทม์</div>
+      </div>
+      <div class="status-cluster">
+        <div class="status-pill"><span class="dot blink"></span>เซ็นเซอร์ออนไลน์ 46/48</div>
+        <div class="status-pill mono" id="clock">--:--:--</div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- 1. DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#72B37E" stroke-width="1.6"><path d="M3 10l9-6 9 6v9a1 1 0 0 1-1 1h-4v-6H8v6H4a1 1 0 0 1-1-1z"/></svg></div></div>
+            <div class="kpi-value">128</div>
+            <div class="kpi-label">จำนวนแปลงเกษตรทั้งหมด</div>
+            <div class="kpi-delta up">▲ เพิ่มขึ้น 4 แปลงจากเดือนก่อน</div>
+            <div class="kpi-ramp"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#D9A94A" stroke-width="1.6"><path d="M12 21s-7-4.6-7-10a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5.4-7 10-7 10z"/></svg></div></div>
+            <div class="kpi-value">78<span style="font-size:16px;color:var(--text-dim)">%</span></div>
+            <div class="kpi-label">ดัชนีสุขภาพพืชเฉลี่ย (NDVI)</div>
+            <div class="kpi-delta warn">▼ ลดลง 3% จากสัปดาห์ก่อน</div>
+            <div class="kpi-ramp"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#C25A38" stroke-width="1.6"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></div></div>
+            <div class="kpi-value">5</div>
+            <div class="kpi-label">รายการแจ้งเตือนที่ยังไม่แก้ไข</div>
+            <div class="kpi-delta down">2 รายการระดับวิกฤต</div>
+            <div class="kpi-ramp"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <h3>สุขภาพพืชเฉลี่ยรายเดือน</h3>
+            <div class="panel-sub">ค่า NDVI เฉลี่ยของทุกแปลง (6 เดือนล่าสุด)</div>
+            <div style="position:relative;height:220px;"><canvas id="dashTrend" role="img" aria-label="กราฟเส้นแสดงค่า NDVI เฉลี่ยรายเดือนตั้งแต่มีนาคมถึงสิงหาคม">ค่า NDVI เฉลี่ย: มี.ค. 0.71, เม.ย. 0.74, พ.ค. 0.69, มิ.ย. 0.75, ก.ค. 0.81, ส.ค. 0.78</canvas></div>
+          </div>
+          <div class="panel">
+            <h3>แปลงที่ต้องเฝ้าระวัง</h3>
+            <div class="panel-sub">เรียงตามระดับความเสี่ยง</div>
+            <div id="watchList"></div>
+          </div>
+        </div>
+
+        <div style="height:16px"></div>
+        <div class="panel">
+          <h3>แจ้งเตือนล่าสุด</h3>
+          <div class="panel-sub">เหตุการณ์ล่าสุดจากทุกแปลง</div>
+          <div id="dashAlerts"></div>
+        </div>
+      </section>
+
+      <!-- 2. GIS MAP -->
+      <section class="view" id="view-map">
+        <div class="section-head">
+          <div class="eyebrow">GIS · ตำแหน่งเชิงพื้นที่</div>
+          <h2>แผนที่ตำแหน่งแปลงเกษตร</h2>
+          <p>สีของจุดแสดงระดับสุขภาพพืชของแต่ละแปลง อ้างอิงจากค่า NDVI ล่าสุด</p>
+        </div>
+        <div class="map-wrap">
+          <div class="map-canvas" id="mapCanvas">
+            <div class="map-legend">
+              <div class="map-legend-title">ระดับสุขภาพพืช (NDVI)</div>
+              <div class="ramp-mini"></div>
+              <div class="ramp-labels"><span>0.2</span><span>0.5</span><span>0.9</span></div>
+            </div>
+          </div>
+          <div class="panel side-list">
+            <h3>รายการแปลง</h3>
+            <div class="panel-sub">คลิกที่แปลงเพื่อดูตำแหน่งบนแผนที่</div>
+            <div id="mapList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. REMOTE SENSING -->
+      <section class="view" id="view-sensing">
+        <div class="section-head">
+          <div class="eyebrow">Remote Sensing · ข้อมูลดาวเทียม</div>
+          <h2>ดัชนีพืชพรรณจากภาพถ่ายดาวเทียม</h2>
+          <p>วิเคราะห์จากภาพถ่ายดาวเทียม Sentinel-2 อัปเดตล่าสุดเมื่อ 6 ชั่วโมงที่แล้ว</p>
+        </div>
+        <div class="rs-grid">
+          <div class="panel gauge-card">
+            <h3>NDVI เฉลี่ย</h3>
+            <div class="panel-sub">Normalized Difference Vegetation Index</div>
+            <svg id="gaugeNDVI" viewBox="0 0 200 110" style="width:200px;"></svg>
+            <div class="gauge-value">0.78</div>
+            <div class="gauge-sub">สุขภาพพืชอยู่ในเกณฑ์ดี</div>
+          </div>
+          <div class="panel gauge-card">
+            <h3>EVI เฉลี่ย</h3>
+            <div class="panel-sub">Enhanced Vegetation Index</div>
+            <svg id="gaugeEVI" viewBox="0 0 200 110" style="width:200px;"></svg>
+            <div class="gauge-value">0.63</div>
+            <div class="gauge-sub">ปรับค่าความคลาดเคลื่อนจากดินและบรรยากาศแล้ว</div>
+          </div>
+        </div>
+        <div class="panel" style="margin-bottom:16px;">
+          <h3>ภาพถ่ายดาวเทียมล่าสุด</h3>
+          <div class="panel-sub">แปลง B-14 · ถ่ายเมื่อ 24 ส.ค. 2569 06:12 น.</div>
+          <div class="sat-panel">
+            <div class="scan-line"></div>
+            <span class="sat-tag">SENTINEL-2 · B04/B08/B02</span>
+            <span class="sat-tag br">CLOUD 3%</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>แนวโน้มดัชนีพืชพรรณ</h3>
+          <div class="panel-sub">เปรียบเทียบ NDVI และ EVI ย้อนหลัง 6 เดือน</div>
+          <div style="display:flex;gap:16px;margin-bottom:8px;font-size:12px;color:var(--text-dim);">
+            <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#72B37E;display:inline-block;"></span>NDVI</span>
+            <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#4F92AB;display:inline-block;"></span>EVI</span>
+          </div>
+          <div style="position:relative;height:220px;"><canvas id="rsTrend" role="img" aria-label="กราฟเปรียบเทียบค่า NDVI และ EVI รายเดือน 6 เดือนล่าสุด">NDVI: 0.71,0.74,0.69,0.75,0.81,0.78 · EVI: 0.55,0.58,0.52,0.60,0.66,0.63</canvas></div>
+        </div>
+      </section>
+
+      <!-- 4. IOT MONITORING -->
+      <section class="view" id="view-iot">
+        <div class="section-head">
+          <div class="eyebrow">IoT Monitoring · เซ็นเซอร์ภาคสนาม</div>
+          <h2>ข้อมูลเซ็นเซอร์แบบเรียลไทม์</h2>
+          <p>ค่าเฉลี่ยจากอุปกรณ์เซ็นเซอร์ 48 ตัวในทุกแปลงเกษตร</p>
+        </div>
+        <div class="iot-grid">
+          <div class="panel iot-card">
+            <div class="iot-top"><h3>ความชื้นในดิน</h3><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#4F92AB" stroke-width="1.6"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></div></div>
+            <span class="iot-value">62</span><span class="iot-unit">%</span>
+            <div class="spark-wrap"><canvas id="sparkSoil" role="img" aria-label="กราฟความชื้นในดิน 24 ชั่วโมงล่าสุด">ค่าความชื้นในดินอยู่ระหว่าง 55-66% ตลอด 24 ชั่วโมง</canvas></div>
+          </div>
+          <div class="panel iot-card">
+            <div class="iot-top"><h3>อุณหภูมิ</h3><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#D9A94A" stroke-width="1.6"><path d="M12 3a2 2 0 0 1 2 2v9.5a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg></div></div>
+            <span class="iot-value">31.4</span><span class="iot-unit">°C</span>
+            <div class="spark-wrap"><canvas id="sparkTemp" role="img" aria-label="กราฟอุณหภูมิ 24 ชั่วโมงล่าสุด">อุณหภูมิอยู่ระหว่าง 26-33 องศาเซลเซียส ตลอด 24 ชั่วโมง</canvas></div>
+          </div>
+          <div class="panel iot-card">
+            <div class="iot-top"><h3>ความชื้นอากาศ</h3><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#72B37E" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M8 13c1 2 7 2 8 0"/></svg></div></div>
+            <span class="iot-value">58</span><span class="iot-unit">%</span>
+            <div class="spark-wrap"><canvas id="sparkHum" role="img" aria-label="กราฟความชื้นอากาศ 24 ชั่วโมงล่าสุด">ความชื้นอากาศอยู่ระหว่าง 48-64% ตลอด 24 ชั่วโมง</canvas></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>สถานะอุปกรณ์เซ็นเซอร์</h3>
+          <div class="panel-sub">รายการโหนดเซ็นเซอร์แยกตามแปลง</div>
+          <table class="node-table">
+            <thead><tr><th>รหัสโหนด</th><th>แปลง</th><th>ประเภท</th><th>ค่าล่าสุด</th><th>แบตเตอรี่</th><th>สถานะ</th></tr></thead>
+            <tbody id="nodeTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. ALERT SYSTEM -->
+      <section class="view" id="view-alerts">
+        <div class="section-head">
+          <div class="eyebrow">Alert System · การแจ้งเตือน</div>
+          <h2>รายการแจ้งเตือนทั้งหมด</h2>
+          <p>ระบบตรวจจับความผิดปกติจากข้อมูลเซ็นเซอร์และภาพถ่ายดาวเทียมโดยอัตโนมัติ</p>
+        </div>
+        <div class="alert-filters" id="alertFilters">
+          <button class="filter-chip active" data-filter="all">ทั้งหมด (5)</button>
+          <button class="filter-chip" data-filter="สูง">ระดับสูง (2)</button>
+          <button class="filter-chip" data-filter="กลาง">ระดับกลาง (2)</button>
+          <button class="filter-chip" data-filter="ต่ำ">ระดับต่ำ (1)</button>
+        </div>
+        <div id="alertFullList"></div>
+      </section>
+
+      <!-- 6. CLOUD DATA CENTER -->
+      <section class="view" id="view-cloud">
+        <div class="section-head">
+          <div class="eyebrow">Cloud Data Center · ศูนย์ข้อมูล</div>
+          <h2>การจัดเก็บข้อมูลและรายงาน</h2>
+          <p>ข้อมูลทั้งหมดจากเซ็นเซอร์ ภาพถ่ายดาวเทียม และรายงานถูกจัดเก็บบนคลาวด์อย่างปลอดภัย</p>
+        </div>
+        <div class="cloud-grid">
+          <div class="panel">
+            <h3>พื้นที่จัดเก็บข้อมูล</h3>
+            <div class="panel-sub">ใช้ไป 2.4 TB จาก 5 TB ทั้งหมด</div>
+            <div class="storage-bar"><div class="storage-fill" style="width:48%"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;">
+              <span>48% ใช้งานแล้ว</span><span>เหลือ 2.6 TB</span>
+            </div>
+            <div class="storage-legend">
+              <span><span class="leg-dot" style="background:#72B37E"></span>ข้อมูลเซ็นเซอร์ 1.1 TB</span>
+              <span><span class="leg-dot" style="background:#4F92AB"></span>ภาพดาวเทียม 0.9 TB</span>
+              <span><span class="leg-dot" style="background:#D9A94A"></span>รายงาน/เอกสาร 0.4 TB</span>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>ปริมาณข้อมูลรายเดือน</h3>
+            <div class="panel-sub">ข้อมูลที่จัดเก็บใหม่ในแต่ละเดือน (GB)</div>
+            <div style="position:relative;height:170px;"><canvas id="cloudBar" role="img" aria-label="กราฟแท่งปริมาณข้อมูลที่จัดเก็บรายเดือน 6 เดือนล่าสุด">ปริมาณข้อมูลรายเดือน (GB): 210, 240, 195, 260, 300, 275</canvas></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>รายงานย้อนหลัง</h3>
+          <div class="panel-sub">รายงานสรุปสุขภาพพืชและการใช้น้ำที่บันทึกไว้</div>
+          <table class="report-table">
+            <thead><tr><th>ชื่อรายงาน</th><th>ช่วงเวลา</th><th>ขนาดไฟล์</th><th>สร้างเมื่อ</th><th></th></tr></thead>
+            <tbody id="reportTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ---------- ramp color helper ---------- */
+function healthColor(t){
+  t = Math.max(0, Math.min(1, t));
+  const stops = [[0.0,[194,90,56]],[0.5,[217,169,74]],[1.0,[114,179,126]]];
+  let a=stops[0], b=stops[stops.length-1];
+  for(let i=0;i<stops.length-1;i++){ if(t>=stops[i][0] && t<=stops[i+1][0]){a=stops[i];b=stops[i+1];break;} }
+  const span=(b[0]-a[0])||1, f=(t-a[0])/span;
+  const c=a[1].map((v,i)=>Math.round(v+(b[1][i]-v)*f));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function healthLabel(t){ return t>=0.7 ? 'สมบูรณ์' : t>=0.45 ? 'ปานกลาง' : 'เสี่ยง'; }
+
+/* ---------- nav ---------- */
+const views = ['dashboard','map','sensing','iot','alerts','cloud'];
+const titles = {
+  dashboard:['แดชบอร์ดภาพรวม','สรุปสถานะแปลงเกษตรทั้งหมดแบบเรียลไทม์'],
+  map:['แผนที่ GIS','ตำแหน่งแปลงเกษตรและระดับสุขภาพพืชเชิงพื้นที่'],
+  sensing:['Remote Sensing','ข้อมูลดัชนีพืชพรรณจากภาพถ่ายดาวเทียม'],
+  iot:['IoT Monitoring','ข้อมูลเซ็นเซอร์ภาคสนามแบบเรียลไทม์'],
+  alerts:['ระบบแจ้งเตือน','รายการความผิดปกติที่ตรวจพบในแปลงเกษตร'],
+  cloud:['Cloud Data Center','การจัดเก็บข้อมูลและรายงานย้อนหลัง']
+};
+document.getElementById('navList').addEventListener('click', e=>{
+  const item = e.target.closest('.nav-item'); if(!item) return;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  item.classList.add('active');
+  const v = item.dataset.view;
+  document.querySelectorAll('.view').forEach(s=>s.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('viewTitle').textContent = titles[v][0];
+  document.getElementById('viewSub').textContent = titles[v][1];
+});
+
+/* ---------- clock ---------- */
+function tick(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('th-TH',{hour12:false}); }
+tick(); setInterval(tick,1000);
+
+/* ---------- plots data ---------- */
+const plots = [
+  {id:'A-01',name:'แปลง A-01',crop:'ข้าวโพด',health:0.86,x:22,y:30},
+  {id:'A-07',name:'แปลง A-07',crop:'อ้อย',health:0.74,x:38,y:52},
+  {id:'B-14',name:'แปลง B-14',crop:'มันสำปะหลัง',health:0.41,x:58,y:24},
+  {id:'B-22',name:'แปลง B-22',crop:'ข้าว',health:0.63,x:70,y:60},
+  {id:'C-03',name:'แปลง C-03',crop:'ข้าวโพด',health:0.91,x:82,y:34},
+  {id:'C-11',name:'แปลง C-11',crop:'ยางพารา',health:0.55,x:48,y:74},
+  {id:'D-05',name:'แปลง D-05',crop:'อ้อย',health:0.32,x:16,y:66},
+  {id:'D-19',name:'แปลง D-19',crop:'ข้าว',health:0.79,x:64,y:82},
+];
+
+/* dashboard watch list = lowest health first */
+const watchWrap = document.getElementById('watchList');
+[...plots].sort((a,b)=>a.health-b.health).slice(0,5).forEach(p=>{
+  const c = healthColor(p.health);
+  watchWrap.insertAdjacentHTML('beforeend', `
+    <div class="plot-row">
+      <div><div class="plot-name">${p.name}</div><div class="plot-crop">${p.crop}</div></div>
+      <div class="health-tag" style="background:${c}22;color:${c};"><span class="health-dot" style="background:${c}"></span>${(p.health*100).toFixed(0)}% · ${healthLabel(p.health)}</div>
+    </div>`);
+});
+
+/* map markers */
+const mapCanvas = document.getElementById('mapCanvas');
+plots.forEach(p=>{
+  const c = healthColor(p.health);
+  mapCanvas.insertAdjacentHTML('beforeend', `
+    <div class="plot-marker" style="left:${p.x}%;top:${p.y}%;background:${c};color:${c};">
+      <div class="marker-tooltip">${p.name} · NDVI ${p.health.toFixed(2)}</div>
+    </div>`);
+});
+const mapList = document.getElementById('mapList');
+plots.forEach(p=>{
+  const c = healthColor(p.health);
+  mapList.insertAdjacentHTML('beforeend', `
+    <div class="plot-row">
+      <div><div class="plot-name">${p.name}</div><div class="plot-crop">${p.crop}</div></div>
+      <div class="health-tag" style="background:${c}22;color:${c};"><span class="health-dot" style="background:${c}"></span>${(p.health*100).toFixed(0)}%</div>
+    </div>`);
+});
+
+/* ---------- alerts data ---------- */
+const alertIcons = {
+  'ขาดน้ำ': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>`,
+  'อุณหภูมิสูง': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a2 2 0 0 1 2 2v9.5a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>`,
+  'พืชเสี่ยงเสียหาย': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>`
+};
+const sevColor = {'สูง':'#C25A38','กลาง':'#D9A94A','ต่ำ':'#4F92AB'};
+const alerts = [
+  {type:'ขาดน้ำ', sev:'สูง', plot:'แปลง D-05', desc:'ความชื้นในดินต่ำกว่าเกณฑ์ 18% ต่อเนื่อง 3 วัน', time:'วันนี้ 08:42'},
+  {type:'พืชเสี่ยงเสียหาย', sev:'สูง', plot:'แปลง B-14', desc:'ค่า NDVI ลดลง 22% ภายใน 7 วัน คาดเกิดโรคใบไหม้', time:'วันนี้ 06:15'},
+  {type:'อุณหภูมิสูง', sev:'กลาง', plot:'แปลง C-11', desc:'อุณหภูมิอากาศสูงกว่า 38°C ต่อเนื่อง 4 ชั่วโมง', time:'เมื่อวาน 14:20'},
+  {type:'ขาดน้ำ', sev:'กลาง', plot:'แปลง A-07', desc:'ความชื้นในดินต่ำกว่าเกณฑ์เล็กน้อย ควรตรวจสอบระบบน้ำหยด', time:'เมื่อวาน 11:05'},
+  {type:'อุณหภูมิสูง', sev:'ต่ำ', plot:'แปลง B-22', desc:'อุณหภูมิสูงกว่าค่าเฉลี่ยเล็กน้อยในช่วงบ่าย', time:'2 วันก่อน'},
+];
+function alertCardHTML(a){
+  const c = sevColor[a.sev];
+  return `<div class="alert-card">
+    <div class="alert-icon" style="background:${c}22;color:${c};">${alertIcons[a.type]}</div>
+    <div class="alert-body">
+      <div class="alert-title-row">
+        <div class="alert-title">${a.type} · ${a.plot}</div>
+        <div class="sev-badge" style="background:${c}22;color:${c};">${a.sev}</div>
+      </div>
+      <div class="alert-desc">${a.desc}</div>
+      <div class="alert-meta"><span>${a.time}</span><span>${a.plot}</span></div>
+    </div>
+  </div>`;
+}
+document.getElementById('dashAlerts').innerHTML = alerts.slice(0,3).map(a=>{
+  const c = sevColor[a.sev];
+  return `<div class="alert-mini">
+    <div class="alert-mini-icon" style="background:${c}22;color:${c};">${alertIcons[a.type]}</div>
+    <div><div class="alert-mini-title">${a.type} · ${a.plot}</div><div class="alert-mini-meta">${a.time}</div></div>
+  </div>`;
+}).join('');
+function renderAlertList(filter){
+  const list = filter==='all' ? alerts : alerts.filter(a=>a.sev===filter);
+  document.getElementById('alertFullList').innerHTML = list.map(alertCardHTML).join('');
+}
+renderAlertList('all');
+document.getElementById('alertFilters').addEventListener('click', e=>{
+  const btn = e.target.closest('.filter-chip'); if(!btn) return;
+  document.querySelectorAll('.filter-chip').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAlertList(btn.dataset.filter);
+});
+
+/* ---------- IoT node table ---------- */
+const nodes = [
+  {id:'SN-101',plot:'A-01',type:'ความชื้นดิน',val:'64%',bat:88},
+  {id:'SN-102',plot:'A-07',type:'อุณหภูมิ',val:'30.1°C',bat:72},
+  {id:'SN-103',plot:'B-14',type:'ความชื้นดิน',val:'21%',bat:34},
+  {id:'SN-104',plot:'B-22',type:'ความชื้นอากาศ',val:'55%',bat:91},
+  {id:'SN-105',plot:'C-03',type:'อุณหภูมิ',val:'29.4°C',bat:65},
+  {id:'SN-106',plot:'D-05',type:'ความชื้นดิน',val:'18%',bat:12},
+];
+document.getElementById('nodeTableBody').innerHTML = nodes.map(n=>{
+  const battColor = n.bat<25 ? '#C25A38' : n.bat<60 ? '#D9A94A' : '#72B37E';
+  const status = n.bat<25 ? 'แบตเตอรี่ต่ำ' : 'ปกติ';
+  const statusColor = n.bat<25 ? '#C25A38' : '#72B37E';
+  return `<tr>
+    <td class="mono">${n.id}</td><td>${n.plot}</td><td>${n.type}</td><td class="mono">${n.val}</td>
+    <td><span class="battery-bar"><span class="battery-fill" style="width:${n.bat}%;background:${battColor};"></span></span><span class="mono" style="font-size:11px;">${n.bat}%</span></td>
+    <td style="color:${statusColor};font-size:12px;">${status}</td>
+  </tr>`;
+}).join('');
+
+/* ---------- reports table ---------- */
+const reports = [
+  {name:'รายงานสุขภาพพืชประจำเดือน', range:'ส.ค. 2569', size:'4.2 MB', date:'24 ส.ค. 2569'},
+  {name:'รายงานการใช้น้ำรายไตรมาส', range:'Q2/2569', size:'2.8 MB', date:'02 ก.ค. 2569'},
+  {name:'รายงานภาพถ่ายดาวเทียมสรุป', range:'ก.ค. 2569', size:'118 MB', date:'01 ส.ค. 2569'},
+  {name:'รายงานการแจ้งเตือนย้อนหลัง', range:'มิ.ย.-ส.ค. 2569', size:'1.1 MB', date:'20 ส.ค. 2569'},
+];
+document.getElementById('reportTableBody').innerHTML = reports.map(r=>`
+  <tr><td>${r.name}</td><td class="mono">${r.range}</td><td class="mono">${r.size}</td><td class="mono">${r.date}</td>
+  <td><button class="dl-btn">ดาวน์โหลด</button></td></tr>`).join('');
+
+/* ---------- gauges (SVG arcs) ---------- */
+function drawGauge(id, value){
+  const svg = document.getElementById(id);
+  const cx=100, cy=100, r=78;
+  const startAngle=Math.PI, endAngle=0;
+  const frac = Math.max(0,Math.min(1,value));
+  const angle = startAngle + (endAngle-startAngle)*frac;
+  const pt = a => [cx+r*Math.cos(a), cy+r*Math.sin(a)];
+  const [sx,sy]=pt(startAngle);
+  const bg = `<path d="M ${sx} ${sy} A ${r} ${r} 0 0 1 ${cx+r} ${cy}" fill="none" stroke="#20342A" stroke-width="14" stroke-linecap="round"/>`;
+  const [ex,ey]=pt(angle);
+  const largeArc = (startAngle-angle) > Math.PI ? 1:0;
+  const fg = `<path d="M ${sx} ${sy} A ${r} ${r} 0 ${largeArc} 1 ${ex} ${ey}" fill="none" stroke="${healthColor(frac)}" stroke-width="14" stroke-linecap="round"/>`;
+  svg.innerHTML = bg+fg;
+  svg.setAttribute('viewBox','0 0 200 110');
+}
+drawGauge('gaugeNDVI', 0.78);
+drawGauge('gaugeEVI', 0.63);
+
+/* ---------- charts ---------- */
+const months = ['มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.'];
+new Chart(document.getElementById('dashTrend'), {
+  type:'line',
+  data:{labels:months, datasets:[{label:'NDVI เฉลี่ย', data:[0.71,0.74,0.69,0.75,0.81,0.78], borderColor:'#72B37E', backgroundColor:'rgba(114,179,126,0.1)', fill:true, tension:.35, pointRadius:3, pointBackgroundColor:'#72B37E'}]},
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{min:0,max:1, ticks:{color:'#8FA290'}, grid:{color:'#1C2C22'}}, x:{ticks:{color:'#8FA290'}, grid:{display:false}}}}
+});
+new Chart(document.getElementById('rsTrend'), {
+  type:'line',
+  data:{labels:months, datasets:[
+    {label:'NDVI', data:[0.71,0.74,0.69,0.75,0.81,0.78], borderColor:'#72B37E', backgroundColor:'rgba(114,179,126,0.08)', fill:true, tension:.35, pointRadius:3},
+    {label:'EVI', data:[0.55,0.58,0.52,0.60,0.66,0.63], borderColor:'#4F92AB', backgroundColor:'rgba(79,146,171,0.08)', fill:true, tension:.35, pointRadius:3, borderDash:[5,3]}
+  ]},
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{min:0,max:1, ticks:{color:'#8FA290'}, grid:{color:'#1C2C22'}}, x:{ticks:{color:'#8FA290'}, grid:{display:false}}}}
+});
+function spark(id,data,color){
+  new Chart(document.getElementById(id), {
+    type:'line',
+    data:{labels:data.map((_,i)=>i), datasets:[{data, borderColor:color, borderWidth:2, pointRadius:0, tension:.4, fill:false}]},
+    options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{enabled:false}}, scales:{x:{display:false},y:{display:false}}}
+  });
+}
+spark('sparkSoil', [58,60,57,55,59,63,65,64,62,66,63,62], '#4F92AB');
+spark('sparkTemp', [27,26,26,28,30,32,33,32,31,30,31,31], '#D9A94A');
+spark('sparkHum', [50,52,54,53,55,58,60,61,59,57,58,58], '#72B37E');
+
+new Chart(document.getElementById('cloudBar'), {
+  type:'bar',
+  data:{labels:months, datasets:[{label:'GB', data:[210,240,195,260,300,275], backgroundColor:'#72B37E', borderRadius:4, maxBarThickness:28}]},
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{ticks:{color:'#8FA290'}, grid:{color:'#1C2C22'}}, x:{ticks:{color:'#8FA290'}, grid:{display:false}}}}
+});
+</script>
+</body>
+</html>
